@@ -1,0 +1,8 @@
+fastapi
+uvicorn[standard]
+requests
+python-dotenv
+pydantic
+streamlit
+pinecone-client
+sentence-transformers

@@ -1,0 +1,14 @@
+from typing import List, Literal
+from pydantic import BaseModel
+
+class Message(BaseModel):
+    role: Literal["user", "assistant"]
+    content: str
+
+class ChatRequest(BaseModel):
+    message: str
+    history: List[Message] = []
+    debug_mode: bool = False
+
+class ChatResponse(BaseModel):
+    reply: str
