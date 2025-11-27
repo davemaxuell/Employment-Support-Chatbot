@@ -32,15 +32,38 @@ async def chat_endpoint(request: ChatRequest):
 
     def stream():
         try:
-            draft_stream, chunks = run_advanced_rag(request.message, history=history_text)
+            draft_stream, context = run_advanced_rag(
+                request.message, 
+                history=history_text, 
+                use_thinking_model=request.use_thinking_model
+            )
 
             # If debug mode is on, prepend chunk information
             if request.debug_mode:
-                yield "📚 **Retrieved RAG Chunks:**\n\n"
-                for i, c in enumerate(chunks, 1):
-                    yield f"**[Chunk {i}]** (Score: {c.get('score', 0):.4f})\n"
-                    yield f"Source: {c.get('metadata', {}).get('source', 'unknown')}\n"
-                    yield f"Content: {c['content'][:200]}...\n\n"
+                source = context.get("source", "unknown")
+                data = context.get("data", [])
+                thoughts = context.get("thoughts", "")
+
+                if thoughts:
+                    yield "🧠 **Thinking Process:**\n\n"
+                    yield f"{thoughts}\n\n"
+                    yield "---\n\n"
+
+                if source == "rag":
+                    yield "📚 **Retrieved RAG Chunks:**\n\n"
+                    for i, c in enumerate(data, 1):
+                        yield f"**[Chunk {i}]** (Score: {c.get('score', 0):.4f})\n"
+                        yield f"Source: {c.get('metadata', {}).get('source', 'unknown')}\n"
+                        yield f"Content: {c['content'][:200]}...\n\n"
+                
+                elif source == "search":
+                    yield "🌐 **Triggered Search Agent** (RAG confidence low)\n\n"
+                    yield "📚 **Search Results:**\n\n"
+                    for i, res in enumerate(data, 1):
+                        yield f"**[{i}] {res.get('title', 'No Title')}**\n"
+                        yield f"URL: {res.get('href', '#')}\n"
+                        yield f"Snippet: {res.get('body', '')[:200]}...\n\n"
+
                 yield "---\n\n**AI Response:**\n\n"
 
             for chunk in draft_stream:

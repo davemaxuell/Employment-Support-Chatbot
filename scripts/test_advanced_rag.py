@@ -9,7 +9,7 @@ def test_advanced_rag():
     print(f"Testing Advanced RAG for query: '{query}'")
     
     start = time.time()
-    stream, chunks = run_advanced_rag(query)
+    stream, context = run_advanced_rag(query)
     
     print("Stream started. Consuming stream...")
     content = ""
@@ -18,6 +18,8 @@ def test_advanced_rag():
         
     print(f"\nTotal time: {time.time() - start:.2f}s")
     print(f"Final Answer Length: {len(content)}")
+    print(f"Source: {context.get('source')}")
+    print(f"Data Items: {len(context.get('data', []))}")
 
 if __name__ == "__main__":
     test_advanced_rag()

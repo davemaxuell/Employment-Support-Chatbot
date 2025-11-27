@@ -8,6 +8,7 @@ function App() {
   const [input, setInput] = useState("");
   const [loading, setLoading] = useState(false);
   const [debugMode, setDebugMode] = useState(false);
+  const [useThinking, setUseThinking] = useState(false);
   const chatBodyRef = useRef(null);
   const textareaRef = useRef(null);
 
@@ -61,6 +62,7 @@ function App() {
           message: trimmed,
           history: historyPayload,
           debug_mode: debugMode,
+          use_thinking_model: useThinking,
         }),
       });
 
@@ -165,15 +167,25 @@ function App() {
           </div>
           <div className="header-right">
             <label className="debug-toggle">
-              <span className="debug-label">Debug Mode</span>
+              <span className="debug-label">Thinking Mode</span>
+              <input
+                type="checkbox"
+                className="debug-checkbox"
+                checked={useThinking}
+                onChange={() => setUseThinking(!useThinking)}
+                disabled={loading}
+              />
+              <span className="debug-slider"></span>
+            </label>
 
+            <label className="debug-toggle">
+              <span className="debug-label">Debug Mode</span>
               <input
                 type="checkbox"
                 className="debug-checkbox"
                 checked={debugMode}
                 onChange={() => setDebugMode(!debugMode)}
               />
-
               <span className="debug-slider"></span>
             </label>
             <div className="status-pill">
@@ -199,13 +211,21 @@ function App() {
               >
                 {m.content.split("\n").map((line, i) => {
                   // Check if line starts with ** and ends with ** (or just contains it as a title)
-                  // The user wants "**Summary**" to be a subtitle.
-                  // Let's check if the line is exactly **Text** or **Text**:
                   const titleMatch = line.match(/^\*\*(.*?)\*\*[:]?$/);
                   if (titleMatch) {
                     return (
                       <div key={i} className="message-subtitle">
                         {titleMatch[1]}
+                      </div>
+                    );
+                  }
+
+                  // Check for markdown headers (###, ##, #)
+                  const headerMatch = line.match(/^(#{1,6})\s+(.*)$/);
+                  if (headerMatch) {
+                    return (
+                      <div key={i} className="message-subtitle">
+                        {headerMatch[2]}
                       </div>
                     );
                   }

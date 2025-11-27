@@ -9,6 +9,7 @@ class ChatRequest(BaseModel):
     message: str
     history: List[Message] = []
     debug_mode: bool = False
+    use_thinking_model: bool = False
 
 class ChatResponse(BaseModel):
     reply: str

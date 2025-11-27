@@ -9,3 +9,4 @@ PINECONE_INDEX_NAME = os.getenv("PINECONE_INDEX_NAME", "bufs-rag")
 EMBEDDING_MODEL_NAME = os.getenv("EMBEDDING_MODEL_NAME", "BAAI/bge-m3")
 EMBEDDING_DIM = int(os.getenv("EMBEDDING_DIM", "1024"))
 TOP_K = int(os.getenv("TOP_K", "3"))
+THINKING_MODEL_NAME = "exaone-deep:7.8b"
