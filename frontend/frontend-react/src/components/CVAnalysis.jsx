@@ -1,0 +1,126 @@
+import React, { useState } from 'react';
+import ReactMarkdown from 'react-markdown';
+
+const CVAnalysis = ({ useLightModel }) => {
+    const [file, setFile] = useState(null);
+    const [jobDescription, setJobDescription] = useState('');
+    const [result, setResult] = useState('');
+    const [loading, setLoading] = useState(false);
+
+    const handleFileChange = (e) => {
+        if (e.target.files) {
+            setFile(e.target.files[0]);
+        }
+    };
+
+    const handleAnalyze = async () => {
+        if (!file || !jobDescription) return;
+
+        setLoading(true);
+        setResult('');
+
+        const formData = new FormData();
+        formData.append('file', file);
+        formData.append('job_description', jobDescription);
+        formData.append('model_name', useLightModel ? 'exaone3.5:2.4b' : 'exaone-deep:7.8b');
+
+        try {
+            const response = await fetch('http://127.0.0.1:8000/analyze-cv', {
+                method: 'POST',
+                body: formData,
+            });
+
+            if (!response.ok) {
+                const errorData = await response.json().catch(() => ({ detail: '분석 실패' }));
+                throw new Error(errorData.detail || '분석 실패');
+            }
+
+            const reader = response.body.getReader();
+            const decoder = new TextDecoder();
+
+            while (true) {
+                const { value, done } = await reader.read();
+                if (done) break;
+                const chunk = decoder.decode(value, { stream: true });
+                setResult((prev) => prev + chunk);
+            }
+        } catch (error) {
+            console.error(error);
+            setResult(`오류: ${error.message}`);
+        } finally {
+            setLoading(false);
+        }
+    };
+
+    // Filter out <thought> or <thinking> tags (including partials during streaming)
+    // This regex matches <thought>... or <thinking>... and consumes everything until the closing tag OR end of string
+    const cleanResult = result.replace(/<(thought|thinking)>[\s\S]*?(<\/(thought|thinking)>|$)/g, '').trim();
+
+    // Extract summary fields
+    const summaryMatch = cleanResult.match(/<summary>([\s\S]*?)<\/summary>/);
+    const summaryContent = summaryMatch ? summaryMatch[1] : '';
+    // Remove ALL instances of <summary> block from the main content
+    let mainContent = cleanResult.replace(/<summary>[\s\S]*?<\/summary>/g, '').trim();
+    // Also remove <analysis> or <answer> tags if present
+    mainContent = mainContent.replace(/<\/?(analysis|answer)>/g, '').trim();
+
+    const getTagContent = (tag, text) => {
+        const match = text.match(new RegExp(`<${tag}>([\\s\\S]*?)<\/${tag}>`));
+        return match ? match[1].trim() : '';
+    };
+
+    const fit = getTagContent('fit', summaryContent);
+    const skills = getTagContent('skills', summaryContent);
+    const missing = getTagContent('missing', summaryContent);
+    const improvement = getTagContent('improvement', summaryContent);
+
+    return (
+        <div className="cv-analysis-container">
+            <div className="input-section">
+                <h3>이력서 업로드 (PDF)</h3>
+                <input type="file" accept=".pdf" onChange={handleFileChange} className="file-input" />
+
+                <h3>목표 직무 설명</h3>
+                <textarea
+                    value={jobDescription}
+                    onChange={(e) => setJobDescription(e.target.value)}
+                    placeholder="직무 설명을 여기에 붙여넣으세요..."
+                    className="job-input"
+                    rows={6}
+                />
+
+                <button onClick={handleAnalyze} disabled={loading || !file || !jobDescription} className="analyze-btn">
+                    {loading ? '분석 중...' : '이력서 분석'}
+                </button>
+            </div>
+
+            <div className="result-section">
+                <div className="summary-card">
+                    <div className="summary-item">
+                        <span className="summary-label">직무 적합도</span>
+                        <span className="summary-value highlight">{fit || '-'}</span>
+                    </div>
+                    <div className="summary-item">
+                        <span className="summary-label">갖춘 능력</span>
+                        <span className="summary-value">{skills || '-'}</span>
+                    </div>
+                    <div className="summary-item">
+                        <span className="summary-label">부족한 영역</span>
+                        <span className="summary-value">{missing || '-'}</span>
+                    </div>
+                    <div className="summary-item">
+                        <span className="summary-label">개선할 점</span>
+                        <span className="summary-value">{improvement || '-'}</span>
+                    </div>
+                </div>
+
+                <h3>분석 결과</h3>
+                <div className="result-content">
+                    {mainContent ? <ReactMarkdown>{mainContent}</ReactMarkdown> : <p className="placeholder">결과가 여기에 표시됩니다...</p>}
+                </div>
+            </div>
+        </div>
+    );
+};
+
+export default CVAnalysis;

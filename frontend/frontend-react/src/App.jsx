@@ -1,5 +1,6 @@
 import React, { useState, useRef, useEffect } from "react";
 import ReactMarkdown from "react-markdown";
+import CVAnalysis from "./components/CVAnalysis";
 
 import "./App.css";
 
@@ -12,6 +13,7 @@ function App() {
   const [debugMode, setDebugMode] = useState(false);
   const [useThinking, setUseThinking] = useState(false);
   const [useLightModel, setUseLightModel] = useState(false);
+  const [activeTab, setActiveTab] = useState('chat');
   const chatBodyRef = useRef(null);
   const textareaRef = useRef(null);
 
@@ -102,7 +104,7 @@ function App() {
         });
       }
     } catch (err) {
-      const errorMsg = `Error: API 요청 중 문제가 발생했습니다. (${err.message})`;
+      const errorMsg = `오류: API 요청 중 문제가 발생했습니다. (${err.message})`;
       setMessages((prev) => {
         const updated = [...prev];
         if (updated[assistantIndex]) {
@@ -129,159 +131,158 @@ function App() {
   };
 
   return (
-    <div className="app-wrapper">
-      <div className="card">
-        <div className="card-header">
-          <div className="header-left">
-            <div className="logo-circle">
-              <svg
-                width="24"
-                height="24"
-                viewBox="0 0 24 24"
-                fill="none"
-                xmlns="http://www.w3.org/2000/svg"
-              >
-                <path
-                  d="M12 2L2 7L12 12L22 7L12 2Z"
-                  stroke="currentColor"
-                  strokeWidth="2"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                />
-                <path
-                  d="M2 17L12 22L22 17"
-                  stroke="currentColor"
-                  strokeWidth="2"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                />
-                <path
-                  d="M2 12L12 17L22 12"
-                  stroke="currentColor"
-                  strokeWidth="2"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                />
-              </svg>
-            </div>
-            <div className="header-titles">
-              <div className="header-title">Enterprise AI</div>
-              <div className="header-subtitle">Powered by EXAONE 3.5</div>
-            </div>
+    <div className="app-container">
+      <div className="app-layout">
+        <div className="sidebar">
+          <div className="sidebar-header">
+            <div className="header-title">엔터프라이즈 AI</div>
+            <div className="header-subtitle">EXAONE 3.5 기반</div>
           </div>
-          <div className="header-right">
-            <label className="debug-toggle">
-              <span className="debug-label">Thinking Mode</span>
-              <input
-                type="checkbox"
-                className="debug-checkbox"
-                checked={useThinking}
-                onChange={() => setUseThinking(!useThinking)}
-                disabled={loading}
-              />
-              <span className="debug-slider"></span>
-            </label>
 
-            <label className="debug-toggle">
-              <span className="debug-label">Light Model</span>
-              <input
-                type="checkbox"
-                className="debug-checkbox"
-                checked={useLightModel}
-                onChange={() => setUseLightModel(!useLightModel)}
-                disabled={loading}
-              />
-              <span className="debug-slider"></span>
-            </label>
+          <nav className="sidebar-nav">
+            <div className={`nav-indicator ${activeTab}`} />
+            <button
+              className={`nav-item ${activeTab === 'chat' ? 'active' : ''}`}
+              onClick={() => setActiveTab('chat')}
+            >
+              <span className="icon">💬</span> 채팅 워크스페이스
+            </button>
+            <button
+              className={`nav-item ${activeTab === 'cv' ? 'active' : ''}`}
+              onClick={() => setActiveTab('cv')}
+            >
+              <span className="icon">📄</span> 이력서 분석기
+            </button>
+          </nav>
 
-            <label className="debug-toggle">
-              <span className="debug-label">Debug Mode</span>
-              <input
-                type="checkbox"
-                className="debug-checkbox"
-                checked={debugMode}
-                onChange={() => setDebugMode(!debugMode)}
-              />
-              <span className="debug-slider"></span>
-            </label>
-            <div className="status-pill">
-              <span className="status-dot" />
-              <span>Online</span>
+          <div className="sidebar-footer">
+            <div className="model-toggle-container">
+              <label className="toggle-label">사고 모드</label>
+              <label className="switch">
+                <input
+                  type="checkbox"
+                  checked={useThinking}
+                  onChange={(e) => setUseThinking(e.target.checked)}
+                />
+                <span className="slider round"></span>
+              </label>
+            </div>
+            <div className="model-toggle-container">
+              <label className="toggle-label">경량 모델</label>
+              <label className="switch">
+                <input
+                  type="checkbox"
+                  checked={useLightModel}
+                  onChange={(e) => setUseLightModel(e.target.checked)}
+                />
+                <span className="slider round"></span>
+              </label>
+            </div>
+            <div className="debug-toggle-container">
+              <label className="toggle-label">디버그 모드</label>
+              <label className="switch">
+                <input
+                  type="checkbox"
+                  checked={debugMode}
+                  onChange={(e) => setDebugMode(e.target.checked)}
+                />
+                <span className="slider round"></span>
+              </label>
             </div>
           </div>
         </div>
 
-        <div className="card-body" ref={chatBodyRef}>
-          {messages.length === 0 && (
-            <div className="empty-state">오늘은 무엇을 도와드릴까요?</div>
-          )}
-          {messages.map((m, idx) => {
-            if (loading && idx === messages.length - 1 && m.role === "assistant" && !m.content) {
-              return null;
-            }
-            return (
-              <div
-                key={idx}
-                className={`chat-message ${m.role === "user" ? "user" : "assistant"
-                  }`}
-              >
-                {m.role === "user" ? (
-                  <div className="message-line">{m.content}</div>
-                ) : (
-                  <ReactMarkdown
-                    components={{
-                      a: ({ node, ...props }) => (
-                        <a {...props} target="_blank" rel="noopener noreferrer" style={{ color: '#007bff', textDecoration: 'underline' }} />
-                      ),
-                      strong: ({ node, ...props }) => (
-                        <strong {...props} style={{ fontWeight: 'bold' }} />
-                      )
-                    }}
-                  >
-                    {m.content}
-                  </ReactMarkdown>
-                )}
-              </div>
-            );
-          })}
+        <div className="main-content">
+          <div className="card">
+            <div className="card-header">
+              <div className="header-title">{activeTab === 'chat' ? '채팅 워크스페이스' : '이력서 분석'}</div>
+            </div>
 
-          {loading && messages.length > 0 && messages[messages.length - 1].role === "assistant" && messages[messages.length - 1].content === "" && (
-            <div className="chat-message assistant">
-              <div className="typing-indicator">
-                <span className="typing-dot" />
-                <span className="typing-dot" />
-                <span className="typing-dot" />
-              </div>
-            </div>
-          )}
-        </div>
+            <div className="card-body" ref={chatBodyRef}>
+              {activeTab === 'chat' ? (
+                <>
+                  {messages.length === 0 && (
+                    <div className="empty-state">오늘은 무엇을 도와드릴까요?</div>
+                  )}
+                  {messages.map((m, idx) => {
+                    if (loading && idx === messages.length - 1 && m.role === "assistant" && !m.content) {
+                      return null;
+                    }
+                    return (
+                      <div
+                        key={idx}
+                        className={`chat-message ${m.role === "user" ? "user" : "assistant"
+                          }`}
+                      >
+                        {m.role === "user" ? (
+                          <div className="message-line">{m.content}</div>
+                        ) : (
+                          <div className="message-line">
+                            <ReactMarkdown
+                              components={{
+                                a: ({ node, ...props }) => (
+                                  <a {...props} target="_blank" rel="noopener noreferrer" style={{ color: '#007bff', textDecoration: 'underline' }} />
+                                ),
+                                strong: ({ node, ...props }) => (
+                                  <strong {...props} style={{ fontWeight: 'bold' }} />
+                                )
+                              }}
+                            >
+                              {m.content}
+                            </ReactMarkdown>
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
 
-        <div className="card-footer">
-          <form id="chat-form" onSubmit={handleSubmit}>
-            <div className="input-container">
-              <textarea
-                id="chat-input"
-                className="textarea"
-                rows={1}
-                ref={textareaRef}
-                value={input}
-                onChange={(e) => setInput(e.target.value)}
-                onKeyDown={handleKeyDown}
-                placeholder="Type your message..."
-              />
-              <button
-                id="send-btn"
-                type="submit"
-                className="send-btn"
-                disabled={loading || !input.trim()}
-              >
-                <span className="send-icon-text">↑</span>
-              </button>
+                  {loading && messages.length > 0 && messages[messages.length - 1].role === "assistant" && messages[messages.length - 1].content === "" && (
+                    <div className="chat-message assistant">
+                      <div className="typing-indicator">
+                        <span className="typing-dot" />
+                        <span className="typing-dot" />
+                        <span className="typing-dot" />
+                      </div>
+                    </div>
+                  )}
+                </>
+              ) : (
+                <CVAnalysis useLightModel={useLightModel} />
+              )}
             </div>
-            <div className="helper-text">
-              Press Enter to send · Shift + Enter for new line
-            </div>
-          </form>
+
+            {activeTab === 'chat' && (
+              <div className="card-footer">
+                <form id="chat-form" onSubmit={handleSubmit}>
+                  <div className="input-container">
+                    <textarea
+                      id="chat-input"
+                      className="textarea"
+                      rows={1}
+                      ref={textareaRef}
+                      value={input}
+                      onChange={(e) => setInput(e.target.value)}
+                      onKeyDown={handleKeyDown}
+                      placeholder="메시지를 입력하세요..."
+                    />
+                    <button
+                      id="send-btn"
+                      type="submit"
+                      className="send-btn"
+                      disabled={loading || !input.trim()}
+                    >
+                      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" style={{ minWidth: '24px' }}>
+                        <path d="M12 19V5M5 12l7-7 7 7" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
+                      </svg>
+                    </button>
+                  </div>
+                  <div className="helper-text">
+                    Enter: 전송 · Shift + Enter: 줄바꿈
+                  </div>
+                </form>
+              </div>
+            )}
+          </div>
         </div>
       </div>
     </div>

@@ -1,0 +1,14 @@
+Verification Results:
+[PASS] Starts with <summary>
+[PASS] Has <fit> tag
+[PASS] Has <skills> tag
+[PASS] Has <missing> tag
+[PASS] Has <improvement> tag
+[PASS] Has numbered header 1
+[PASS] Has numbered header 2
+[PASS] Has numbered header 3
+[PASS] Has numbered header 4
+[PASS] Has numbered header 5
+[PASS] No <analysis> tag
+[PASS] No <answer> tag
+[PASS] Cleaning worked
