@@ -6,4 +6,4 @@ pydantic
 streamlit
 pinecone-client
 sentence-transformers
-duckduckgo-search
+ddgs

@@ -1,4 +1,6 @@
 import React, { useState, useRef, useEffect } from "react";
+import ReactMarkdown from "react-markdown";
+
 import "./App.css";
 
 const API_URL = "http://127.0.0.1:8000/chat"; // FastAPI endpoint
@@ -9,6 +11,7 @@ function App() {
   const [loading, setLoading] = useState(false);
   const [debugMode, setDebugMode] = useState(false);
   const [useThinking, setUseThinking] = useState(false);
+  const [useLightModel, setUseLightModel] = useState(false);
   const chatBodyRef = useRef(null);
   const textareaRef = useRef(null);
 
@@ -63,6 +66,7 @@ function App() {
           history: historyPayload,
           debug_mode: debugMode,
           use_thinking_model: useThinking,
+          use_light_model: useLightModel,
         }),
       });
 
@@ -179,6 +183,18 @@ function App() {
             </label>
 
             <label className="debug-toggle">
+              <span className="debug-label">Light Model</span>
+              <input
+                type="checkbox"
+                className="debug-checkbox"
+                checked={useLightModel}
+                onChange={() => setUseLightModel(!useLightModel)}
+                disabled={loading}
+              />
+              <span className="debug-slider"></span>
+            </label>
+
+            <label className="debug-toggle">
               <span className="debug-label">Debug Mode</span>
               <input
                 type="checkbox"
@@ -209,40 +225,22 @@ function App() {
                 className={`chat-message ${m.role === "user" ? "user" : "assistant"
                   }`}
               >
-                {m.content.split("\n").map((line, i) => {
-                  // Check if line starts with ** and ends with ** (or just contains it as a title)
-                  const titleMatch = line.match(/^\*\*(.*?)\*\*[:]?$/);
-                  if (titleMatch) {
-                    return (
-                      <div key={i} className="message-subtitle">
-                        {titleMatch[1]}
-                      </div>
-                    );
-                  }
-
-                  // Check for markdown headers (###, ##, #)
-                  const headerMatch = line.match(/^(#{1,6})\s+(.*)$/);
-                  if (headerMatch) {
-                    return (
-                      <div key={i} className="message-subtitle">
-                        {headerMatch[2]}
-                      </div>
-                    );
-                  }
-
-                  // Handle normal bold text inside the line
-                  const parts = line.split(/(\*\*.*?\*\*)/g);
-                  return (
-                    <div key={i} className="message-line">
-                      {parts.map((part, j) => {
-                        if (part.startsWith("**") && part.endsWith("**")) {
-                          return <strong key={j}>{part.slice(2, -2)}</strong>;
-                        }
-                        return <span key={j}>{part}</span>;
-                      })}
-                    </div>
-                  );
-                })}
+                {m.role === "user" ? (
+                  <div className="message-line">{m.content}</div>
+                ) : (
+                  <ReactMarkdown
+                    components={{
+                      a: ({ node, ...props }) => (
+                        <a {...props} target="_blank" rel="noopener noreferrer" style={{ color: '#007bff', textDecoration: 'underline' }} />
+                      ),
+                      strong: ({ node, ...props }) => (
+                        <strong {...props} style={{ fontWeight: 'bold' }} />
+                      )
+                    }}
+                  >
+                    {m.content}
+                  </ReactMarkdown>
+                )}
               </div>
             );
           })}

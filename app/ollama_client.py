@@ -2,11 +2,12 @@ import requests
 import json
 
 OLLAMA_URL = "http://localhost:11434/api/generate"
-MODEL_NAME = "exaone3.5:2.4b"
+MODEL_STANDARD = "exaone3.5:7.8b"
+MODEL_LIGHT = "exaone3.5:2.4b"
 
-def generate_from_ollama(prompt: str) -> str:
+def generate_from_ollama(prompt: str, model_name: str = MODEL_STANDARD) -> str:
     payload = {
-        "model": MODEL_NAME,
+        "model": model_name,
         "prompt": prompt,
         "stream": True
     }
@@ -28,10 +29,10 @@ def generate_from_ollama(prompt: str) -> str:
                 except json.JSONDecodeError:
                     continue
 
-def generate_from_ollama_sync(prompt: str) -> str:
+def generate_from_ollama_sync(prompt: str, model_name: str = MODEL_STANDARD) -> str:
     """Synchronous version that returns the complete response."""
     payload = {
-        "model": MODEL_NAME,
+        "model": model_name,
         "prompt": prompt,
         "stream": False
     }
@@ -41,6 +42,6 @@ def generate_from_ollama_sync(prompt: str) -> str:
     data = r.json()
     return data.get("response", "")
 
-def generate_from_ollama_stream(prompt: str):
+def generate_from_ollama_stream(prompt: str, model_name: str = MODEL_STANDARD):
     """Alias for generate_from_ollama for compatibility."""
-    return generate_from_ollama(prompt)
+    return generate_from_ollama(prompt, model_name)

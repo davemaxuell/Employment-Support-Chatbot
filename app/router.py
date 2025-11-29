@@ -9,14 +9,6 @@ router = APIRouter()
 
 
 def format_history_for_llm(history: list[Message]) -> str:
-    """
-    Turn multi-turn history into a simple chat transcript for the model.
-
-    Example:
-    User: hi
-    Assistant: hello!
-    User: how about visa?
-    """
     lines = []
     for msg in history:
         if not msg.content:
@@ -35,7 +27,8 @@ async def chat_endpoint(request: ChatRequest):
             draft_stream, context = run_advanced_rag(
                 request.message, 
                 history=history_text, 
-                use_thinking_model=request.use_thinking_model
+                use_thinking_model=request.use_thinking_model,
+                use_light_model=request.use_light_model
             )
 
             # If debug mode is on, prepend chunk information

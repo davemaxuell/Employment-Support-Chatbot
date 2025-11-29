@@ -67,7 +67,7 @@ body {
 }
 
 .card {
-  width: 1200px;
+  width: 1100px;
   height: 90vh;
   height: 90dvh;
   background: var(--glass-bg);
@@ -301,7 +301,7 @@ body {
 }
 
 .chat-message {
-  max-width: 75%;
+  max-width: 85%;
   padding: 14px 18px;
   border-radius: 18px;
   font-size: 15px;
@@ -312,6 +312,24 @@ body {
   box-shadow: 0 2px 5px rgba(0, 0, 0, 0.05);
   opacity: 0;
   transform: translateY(20px);
+}
+
+.chat-message p {
+  margin-bottom: 10px;
+}
+
+.chat-message p:last-child {
+  margin-bottom: 0;
+}
+
+.chat-message ul,
+.chat-message ol {
+  margin-left: 20px;
+  margin-bottom: 10px;
+}
+
+.chat-message li {
+  margin-bottom: 4px;
 }
 
 @keyframes messageSlideIn {
