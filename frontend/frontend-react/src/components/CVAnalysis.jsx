@@ -53,16 +53,21 @@ const CVAnalysis = ({ useLightModel }) => {
     };
 
     // Filter out <thought> or <thinking> tags (including partials during streaming)
-    // This regex matches <thought>... or <thinking>... and consumes everything until the closing tag OR end of string
     const cleanResult = result.replace(/<(thought|thinking)>[\s\S]*?(<\/(thought|thinking)>|$)/g, '').trim();
 
     // Extract summary fields
     const summaryMatch = cleanResult.match(/<summary>([\s\S]*?)<\/summary>/);
     const summaryContent = summaryMatch ? summaryMatch[1] : '';
-    // Remove ALL instances of <summary> block from the main content
-    let mainContent = cleanResult.replace(/<summary>[\s\S]*?<\/summary>/g, '').trim();
-    // Also remove <analysis> or <answer> tags if present
-    mainContent = mainContent.replace(/<\/?(analysis|answer)>/g, '').trim();
+
+    // Remove <summary> block and any <analysis>/<answer> tags
+    // We use a more robust replacement to ensure we don't leave residual newlines or break markdown
+    let mainContent = cleanResult
+        .replace(/<summary>[\s\S]*?<\/summary>/g, '')
+        .replace(/<\/?(analysis|answer)>/g, '')
+        .trim();
+
+    // Ensure proper spacing for markdown headers if the model forgot them
+    mainContent = mainContent.replace(/(^|\n)#{1,6}(?=[^\s#])/g, '$1$& ');
 
     const getTagContent = (tag, text) => {
         const match = text.match(new RegExp(`<${tag}>([\\s\\S]*?)<\/${tag}>`));

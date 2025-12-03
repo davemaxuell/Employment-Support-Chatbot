@@ -1,0 +1,43 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+*.egg-info/
+dist/
+build/
+
+# Virtual Environment
+.venv/
+venv/
+ENV/
+env/
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# Debug files
+debug_*.txt
+debug_*.pdf
+test_output.txt
+verification_result.txt
+
+# Environment variables
+.env
+.env.local
+
+# Node modules (frontend)
+frontend/*/node_modules/
+frontend/*/dist/
+frontend/*/.next/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Logs
+*.log

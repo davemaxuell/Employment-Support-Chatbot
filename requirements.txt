@@ -7,3 +7,5 @@ streamlit
 pinecone-client
 sentence-transformers
 ddgs
+tavily-python
+docling

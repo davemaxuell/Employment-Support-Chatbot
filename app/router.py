@@ -4,7 +4,7 @@ from fastapi.responses import StreamingResponse
 from .schemas import ChatRequest, Message
 from .ollama_client import generate_from_ollama, MODEL_STANDARD
 from .rag.agent_advanced import run_advanced_rag
-from .cv_agent import parse_pdf_with_docling, analyze_cv_vs_job
+from .cv_agent import parse_pdf_with_docling, analyze_cv_summary, analyze_cv_details, expand_job_description, calculate_job_fit
 from fastapi import UploadFile, File, Form, HTTPException
 import shutil
 import os
@@ -92,9 +92,30 @@ async def analyze_cv(
         
         print(f"CV Text extracted ({len(cv_text)} chars). Starting analysis with model {model_name}...")
         
-        # Analyze
+        # Generator to stream both phases
+        async def workflow_stream():
+            # Step 0: Expand JD and Calculate Fit
+            print("DEBUG: Step 0 - Expanding JD and Calculating Fit...")
+            expanded_jd = expand_job_description(job_description)
+            fit_score, cv_keywords, jd_keywords = calculate_job_fit(cv_text, expanded_jd)
+            
+            # Phase 1: Summary
+            summary_xml = ""
+            print("DEBUG: Starting Phase 1 (Summary)...")
+            for chunk in analyze_cv_summary(cv_text, expanded_jd, fit_score, cv_keywords, jd_keywords, model_name):
+                summary_xml += chunk
+                yield chunk
+            
+            # Ensure summary is complete before Phase 2
+            print(f"DEBUG: Phase 1 Complete. Summary: {summary_xml[:50]}...")
+            
+            # Phase 2: Details
+            print("DEBUG: Starting Phase 2 (Details)...")
+            for chunk in analyze_cv_details(cv_text, expanded_jd, summary_xml, model_name):
+                yield chunk
+
         return StreamingResponse(
-            analyze_cv_vs_job(cv_text, job_description, model_name),
+            workflow_stream(),
             media_type="text/plain"
         )
     except Exception as e:
