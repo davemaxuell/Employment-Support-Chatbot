@@ -4,7 +4,7 @@ from fastapi.responses import StreamingResponse
 from .schemas import ChatRequest, Message
 from .ollama_client import generate_from_ollama, MODEL_STANDARD
 from .rag.agent_advanced import run_advanced_rag
-from .cv_agent import parse_pdf_with_docling, analyze_cv_summary, analyze_cv_details, expand_job_description, calculate_job_fit
+from .cv_agent import parse_pdf_with_docling, analyze_cv_summary, analyze_cv_details, expand_job_description, calculate_job_fit, validate_and_repair_format
 from fastapi import UploadFile, File, Form, HTTPException
 import shutil
 import os
@@ -35,6 +35,25 @@ async def chat_endpoint(request: ChatRequest):
                 use_thinking_model=request.use_thinking_model,
                 use_light_model=request.use_light_model
             )
+
+            # Extract job links if available
+            job_links = context.get("job_links", [])
+            
+            # Display job links FIRST (before AI response)
+            if job_links:
+                yield "### 📋 채용 공고 링크\n\n"
+                for i, job in enumerate(job_links, 1):
+                    company = job.get("company", "회사명 미상")
+                    category = job.get("job_category", "직무 미상")
+                    link = job.get("link", "")
+                    desc = job.get("description", "")
+                    
+                    yield f"{i}. **[{company} - {category}]({link})**\n"
+                    if desc:
+                        yield f"   {desc}...\n"
+                    yield "\n"
+                
+                yield "\n---\n\n"
 
             # If debug mode is on, prepend chunk information
             if request.debug_mode:
@@ -97,22 +116,35 @@ async def analyze_cv(
             # Step 0: Expand JD and Calculate Fit
             print("DEBUG: Step 0 - Expanding JD and Calculating Fit...")
             expanded_jd = expand_job_description(job_description)
-            fit_score, cv_keywords, jd_keywords = calculate_job_fit(cv_text, expanded_jd)
+            fit_score, cv_summary, jd_summary = calculate_job_fit(cv_text, expanded_jd)
             
             # Phase 1: Summary
             summary_xml = ""
             print("DEBUG: Starting Phase 1 (Summary)...")
-            for chunk in analyze_cv_summary(cv_text, expanded_jd, fit_score, cv_keywords, jd_keywords, model_name):
+            for chunk in analyze_cv_summary(cv_text, expanded_jd, fit_score, cv_summary, jd_summary, model_name):
                 summary_xml += chunk
                 yield chunk
             
-            # Ensure summary is complete before Phase 2
-            print(f"DEBUG: Phase 1 Complete. Summary: {summary_xml[:50]}...")
+            # Add separator after summary
+            yield "\n\n"
             
-            # Phase 2: Details
+            # Ensure summary is complete before Phase 2
+            print(f"DEBUG: Phase 1 Complete. Full Summary:\n{summary_xml}")
+            
+            # Phase 2: Details (collect full output before streaming)
             print("DEBUG: Starting Phase 2 (Details)...")
+            details_output = ""
             for chunk in analyze_cv_details(cv_text, expanded_jd, summary_xml, model_name):
-                yield chunk
+                details_output += chunk
+            
+            print("DEBUG: Phase 2 Complete. Running quality control...")
+            
+            # Quality Control: Validate and repair format
+            validated_output = validate_and_repair_format(details_output)
+            
+            print("DEBUG: Quality control complete. Streaming validated output...")
+            # Stream the validated output to UI
+            yield validated_output
 
         return StreamingResponse(
             workflow_stream(),

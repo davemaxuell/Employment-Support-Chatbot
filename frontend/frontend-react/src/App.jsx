@@ -145,13 +145,13 @@ function App() {
               className={`nav-item ${activeTab === 'chat' ? 'active' : ''}`}
               onClick={() => setActiveTab('chat')}
             >
-              <span className="icon">💬</span> 채팅 워크스페이스
+              <span className="icon">💬</span> 채팅
             </button>
             <button
               className={`nav-item ${activeTab === 'cv' ? 'active' : ''}`}
               onClick={() => setActiveTab('cv')}
             >
-              <span className="icon">📄</span> 이력서 분석기
+              <span className="icon">📄</span> 이력서 분석
             </button>
           </nav>
 

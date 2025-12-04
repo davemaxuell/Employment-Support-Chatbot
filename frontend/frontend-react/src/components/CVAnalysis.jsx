@@ -10,6 +10,8 @@ const CVAnalysis = ({ useLightModel }) => {
     const handleFileChange = (e) => {
         if (e.target.files) {
             setFile(e.target.files[0]);
+            // Clear previous results when new file is uploaded
+            setResult('');
         }
     };
 
@@ -17,7 +19,7 @@ const CVAnalysis = ({ useLightModel }) => {
         if (!file || !jobDescription) return;
 
         setLoading(true);
-        setResult('');
+        // Don't clear result here - only clear when new file is uploaded
 
         const formData = new FormData();
         formData.append('file', file);

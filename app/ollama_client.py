@@ -4,6 +4,7 @@ import json
 OLLAMA_URL = "http://localhost:11434/api/generate"
 MODEL_STANDARD = "exaone3.5:7.8b"
 MODEL_LIGHT = "exaone3.5:2.4b"
+MODEL_DEEP = "exaone-deep:7.8b"
 
 def generate_from_ollama(prompt: str, model_name: str = MODEL_STANDARD) -> str:
     payload = {

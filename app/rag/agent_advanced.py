@@ -35,9 +35,19 @@ def run_advanced_rag(query: str, history="", use_thinking_model=False, use_light
     if plan["routing"]["use_rag"]:
         t0 = time.time()
         rag_query = plan["rag"].get("retrieval_query", query)
-        # Default k=5 for now, or could be dynamic
-        chunks = retrieve_chunks(rag_query, top_k=5)
+        # Retrieve 10 results for better job posting coverage
+        chunks = retrieve_chunks(rag_query, top_k=10)
         print(f"DEBUG: [Timing] Retrieval took {time.time() - t0:.2f}s")
+        
+        # Check confidence threshold - if RAG results are low quality, trigger search
+        from .config import RAG_CONFIDENCE_THRESHOLD
+        if chunks:
+            best_score = chunks[0].get("score", 0.0)
+            print(f"DEBUG: [Confidence Check] Best RAG score: {best_score:.3f} (threshold: {RAG_CONFIDENCE_THRESHOLD})")
+            if best_score < RAG_CONFIDENCE_THRESHOLD and not plan["routing"]["use_search"]:
+                print(f"DEBUG: [Auto-Fallback] RAG confidence too low ({best_score:.3f} < {RAG_CONFIDENCE_THRESHOLD}), triggering search agent...")
+                plan["routing"]["use_search"] = True
+                plan["web_search"]["search_query"] = query
 
     # Step 3: Execute Web Search if needed
     if plan["routing"]["use_search"]:
@@ -119,8 +129,12 @@ def run_advanced_rag(query: str, history="", use_thinking_model=False, use_light
 답변:
 """
 
-    # Step 6: Stream the draft answer
+    # Step 6: Extract job links for direct display
+    from .job_link_extractor import extract_job_links
+    job_links = extract_job_links(chunks)
+    
+    # Step 7: Stream the draft answer
     print(f"DEBUG: [Timing] Total setup took {time.time() - start_total:.2f}s (starting stream)")
     draft_stream = generate_from_ollama_stream(rag_prompt, model_name=selected_model)
 
-    return draft_stream, {"source": "rag", "data": chunks, "thoughts": thoughts, "plan": plan}
+    return draft_stream, {"source": "rag", "data": chunks, "thoughts": thoughts, "plan": plan, "job_links": job_links}

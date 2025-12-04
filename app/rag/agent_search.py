@@ -3,6 +3,39 @@ from ..ollama_client import generate_from_ollama
 from .agent_thinking import generate_thoughts
 from .config import TAVILY_API_KEY
 import time
+from urllib.parse import urlparse, parse_qs, urlencode, urlunparse
+
+def clean_url(url: str) -> str:
+    """
+    Clean tracking parameters and validate URL.
+    Returns cleaned URL or empty string if suspicious.
+    """
+    try:
+        parsed = urlparse(url)
+        
+        # Block suspicious domains
+        suspicious_domains = ['bit.ly', 'tinyurl.com', 'goo.gl', 't.co']
+        if any(domain in parsed.netloc for domain in suspicious_domains):
+            print(f"WARNING: Blocked suspicious short URL: {url}")
+            return ""
+        
+        # Remove common tracking parameters
+        if parsed.query:
+            params = parse_qs(parsed.query)
+            # Keep only essential params, remove tracking
+            tracking_params = ['utm_source', 'utm_medium', 'utm_campaign', 'fbclid', 'gclid', 'srsltid']
+            cleaned_params = {k: v for k, v in params.items() if k not in tracking_params}
+            
+            # Reconstruct URL with cleaned params
+            new_query = urlencode(cleaned_params, doseq=True)
+            cleaned = urlunparse((parsed.scheme, parsed.netloc, parsed.path, 
+                                 parsed.params, new_query, parsed.fragment))
+            return cleaned
+        
+        return url
+    except Exception as e:
+        print(f"ERROR cleaning URL {url}: {e}")
+        return ""
 
 def run_search_agent(query: str, history: str = "", use_thinking_model: bool = False):
     """
@@ -21,11 +54,21 @@ def run_search_agent(query: str, history: str = "", use_thinking_model: bool = F
         # Map Tavily results to our expected format
         # Tavily returns 'content' and 'url', we used 'body' and 'href' with ddgs
         for res in response.get("results", []):
-            results.append({
-                "title": res.get("title", "No Title"),
-                "href": res.get("url", "#"),
-                "body": res.get("content", "")
-            })
+            raw_url = res.get("url", "")
+            cleaned_url = clean_url(raw_url)
+            
+            # Only add if URL is valid and not blocked
+            if cleaned_url:
+                print(f"DEBUG: Adding result - {res.get('title', 'No Title')}")
+                print(f"DEBUG: Original URL: {raw_url}")
+                print(f"DEBUG: Cleaned URL: {cleaned_url}")
+                results.append({
+                    "title": res.get("title", "No Title"),
+                    "href": cleaned_url,
+                    "body": res.get("content", "")
+                })
+            else:
+                print(f"WARNING: Skipped suspicious URL: {raw_url}")
             
     except Exception as e:
         def error_stream():
@@ -68,7 +111,9 @@ def run_search_agent(query: str, history: str = "", use_thinking_model: bool = F
     prompt += (
         f"사용자 질문: {query}\n\n"
         "위의 검색 결과(와 제공된 추론)를 바탕으로 포괄적인 답변을 제공하십시오. "
-        "가능한 경우 출처를 인용하십시오. 링크는 마크다운 형식 [텍스트](URL)을 사용하고, 굵게(**)나 기울임꼴(*)은 사용하지 마십시오. "
+        "**매우 중요**: 모든 정보 출처의 URL을 반드시 포함하십시오. "
+        "링크는 마크다운 형식 [텍스트](URL)을 사용하십시오. "
+        "예: [백엔드 개발자 (부산) - 사람인](https://www.saramin.co.kr/...) "
         "중요: 사용자의 질문과 동일한 언어(한국어)로 답변하십시오."
     )
 
@@ -78,6 +123,15 @@ def run_search_agent(query: str, history: str = "", use_thinking_model: bool = F
         # Delegate to Ollama for synthesis
         for chunk in generate_from_ollama(prompt):
             yield chunk
+        
+        # Always append source URLs at the end to ensure they're visible
+        yield "\n\n---\n**참고 링크:**\n"
+        for i, res in enumerate(results, 1):
+            url = res.get('href', '#')
+            title = res.get('title', 'No Title')
+            # Only include if it's a valid URL
+            if url.startswith('http'):
+                yield f"\n{i}. [{title}]({url})"
 
     # Return thoughts as well so the caller can use/display them
     return stream(), {"results": results, "thoughts": thoughts}
