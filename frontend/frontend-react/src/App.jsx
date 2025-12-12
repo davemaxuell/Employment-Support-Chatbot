@@ -16,13 +16,28 @@ function App() {
   const [activeTab, setActiveTab] = useState('chat');
   const chatBodyRef = useRef(null);
   const textareaRef = useRef(null);
+  const messagesEndRef = useRef(null);
 
   // Scroll to bottom when messages change
   useEffect(() => {
-    if (chatBodyRef.current) {
-      chatBodyRef.current.scrollTop = chatBodyRef.current.scrollHeight;
+    if (messagesEndRef.current) {
+      messagesEndRef.current.scrollIntoView({ behavior: "smooth" });
     }
   }, [messages, loading]);
+
+  // Listen for job search results from CV Analysis button
+  useEffect(() => {
+    const handleJobResults = (event) => {
+      const { message, jobCount } = event.detail;
+      setMessages(prev => [...prev, {
+        role: 'assistant',
+        content: message
+      }]);
+    };
+
+    window.addEventListener('addJobResults', handleJobResults);
+    return () => window.removeEventListener('addJobResults', handleJobResults);
+  }, []);
 
   // Auto-resize textarea
   useEffect(() => {
@@ -199,56 +214,58 @@ function App() {
             </div>
 
             <div className="card-body" ref={chatBodyRef}>
-              {activeTab === 'chat' ? (
-                <>
-                  {messages.length === 0 && (
-                    <div className="empty-state">오늘은 무엇을 도와드릴까요?</div>
-                  )}
-                  {messages.map((m, idx) => {
-                    if (loading && idx === messages.length - 1 && m.role === "assistant" && !m.content) {
-                      return null;
-                    }
-                    return (
-                      <div
-                        key={idx}
-                        className={`chat-message ${m.role === "user" ? "user" : "assistant"
-                          }`}
-                      >
-                        {m.role === "user" ? (
-                          <div className="message-line">{m.content}</div>
-                        ) : (
-                          <div className="message-line">
-                            <ReactMarkdown
-                              components={{
-                                a: ({ node, ...props }) => (
-                                  <a {...props} target="_blank" rel="noopener noreferrer" style={{ color: '#007bff', textDecoration: 'underline' }} />
-                                ),
-                                strong: ({ node, ...props }) => (
-                                  <strong {...props} style={{ fontWeight: 'bold' }} />
-                                )
-                              }}
-                            >
-                              {m.content}
-                            </ReactMarkdown>
-                          </div>
-                        )}
-                      </div>
-                    );
-                  })}
-
-                  {loading && messages.length > 0 && messages[messages.length - 1].role === "assistant" && messages[messages.length - 1].content === "" && (
-                    <div className="chat-message assistant">
-                      <div className="typing-indicator">
-                        <span className="typing-dot" />
-                        <span className="typing-dot" />
-                        <span className="typing-dot" />
-                      </div>
+              {/* Chat tab - show/hide with CSS */}
+              <div style={{ display: activeTab === 'chat' ? 'flex' : 'none', flexDirection: 'column', height: '100%', gap: '16px' }}>
+                {messages.length === 0 && (
+                  <div className="empty-state">오늘은 무엇을 도와드릴까요?</div>
+                )}
+                {messages.map((m, idx) => {
+                  if (loading && idx === messages.length - 1 && m.role === "assistant" && !m.content) {
+                    return null;
+                  }
+                  return (
+                    <div
+                      key={idx}
+                      className={`chat-message ${m.role === "user" ? "user" : "assistant"
+                        }`}
+                    >
+                      {m.role === "user" ? (
+                        <div className="message-line">{m.content}</div>
+                      ) : (
+                        <div className="message-line">
+                          <ReactMarkdown
+                            components={{
+                              a: ({ node, ...props }) => (
+                                <a {...props} target="_blank" rel="noopener noreferrer" style={{ color: '#007bff', textDecoration: 'underline' }} />
+                              ),
+                              strong: ({ node, ...props }) => (
+                                <strong {...props} style={{ fontWeight: 'bold' }} />
+                              )
+                            }}
+                          >
+                            {m.content}
+                          </ReactMarkdown>
+                        </div>
+                      )}
                     </div>
-                  )}
-                </>
-              ) : (
+                  );
+                })}
+
+                {loading && messages.length > 0 && messages[messages.length - 1].role === "assistant" && messages[messages.length - 1].content === "" && (
+                  <div className="chat-message assistant">
+                    <div className="typing-indicator">
+                      <span className="typing-dot" />
+                      <span className="typing-dot" />
+                      <span className="typing-dot" />
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              {/* CV Analysis tab - show/hide with CSS, keeps component mounted */}
+              <div style={{ display: activeTab === 'cv' ? 'block' : 'none' }}>
                 <CVAnalysis useLightModel={useLightModel} />
-              )}
+              </div>
             </div>
 
             {activeTab === 'chat' && (

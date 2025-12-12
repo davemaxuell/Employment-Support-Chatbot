@@ -157,3 +157,25 @@ async def analyze_cv(
         # Cleanup
         if os.path.exists(tmp_path):
             os.remove(tmp_path)
+
+@router.post("/search-jobs-by-skills")
+async def search_jobs_by_skills(skills: str = Form(...)):
+    """
+    Searches for job postings based on CV skills.
+    Returns job links directly from RAG.
+    """
+    from .rag.pinecone_retriever import retrieve_chunks
+    from .rag.job_link_extractor import extract_job_links, format_job_links_markdown
+    
+    # Retrieve job postings matching skills
+    chunks = retrieve_chunks(skills, top_k=10)
+    job_links = extract_job_links(chunks)
+    
+    # Format response
+    response = {
+        "job_count": len(job_links),
+        "jobs": job_links,
+        "formatted_message": format_job_links_markdown(job_links) if job_links else "관련 채용 공고를 찾을 수 없습니다."
+    }
+    
+    return response

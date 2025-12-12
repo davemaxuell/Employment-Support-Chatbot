@@ -6,12 +6,16 @@ const CVAnalysis = ({ useLightModel }) => {
     const [jobDescription, setJobDescription] = useState('');
     const [result, setResult] = useState('');
     const [loading, setLoading] = useState(false);
+    const [extractedSkills, setExtractedSkills] = useState('');
+    const [showJobButton, setShowJobButton] = useState(false);
 
     const handleFileChange = (e) => {
         if (e.target.files) {
             setFile(e.target.files[0]);
             // Clear previous results when new file is uploaded
             setResult('');
+            setShowJobButton(false);
+            setExtractedSkills('');
         }
     };
 
@@ -54,6 +58,39 @@ const CVAnalysis = ({ useLightModel }) => {
         }
     };
 
+    const handleFindJobs = async () => {
+        if (!extractedSkills) return;
+
+        const formData = new FormData();
+        formData.append('skills', extractedSkills);
+
+        try {
+            const response = await fetch('http://127.0.0.1:8000/search-jobs-by-skills', {
+                method: 'POST',
+                body: formData,
+            });
+
+            if (!response.ok) {
+                throw new Error('채용 공고 검색 실패');
+            }
+
+            const data = await response.json();
+
+            // Dispatch custom event to add job results to chatbot
+            const event = new CustomEvent('addJobResults', {
+                detail: {
+                    message: data.formatted_message,
+                    jobCount: data.job_count
+                }
+            });
+            window.dispatchEvent(event);
+
+        } catch (error) {
+            console.error(error);
+            alert('채용 공고 검색 중 오류가 발생했습니다.');
+        }
+    };
+
     // Filter out <thought> or <thinking> tags (including partials during streaming)
     const cleanResult = result.replace(/<(thought|thinking)>[\s\S]*?(<\/(thought|thinking)>|$)/g, '').trim();
 
@@ -72,7 +109,7 @@ const CVAnalysis = ({ useLightModel }) => {
     mainContent = mainContent.replace(/(^|\n)#{1,6}(?=[^\s#])/g, '$1$& ');
 
     const getTagContent = (tag, text) => {
-        const match = text.match(new RegExp(`<${tag}>([\\s\\S]*?)<\/${tag}>`));
+        const match = text.match(new RegExp(`<${tag}>([\\s\\S]*?)<\\/${tag}>`));
         return match ? match[1].trim() : '';
     };
 
@@ -80,6 +117,14 @@ const CVAnalysis = ({ useLightModel }) => {
     const skills = getTagContent('skills', summaryContent);
     const missing = getTagContent('missing', summaryContent);
     const improvement = getTagContent('improvement', summaryContent);
+
+    // Update skills and show button when analysis completes
+    React.useEffect(() => {
+        if (skills && skills !== '-' && !loading) {
+            setExtractedSkills(skills);
+            setShowJobButton(true);
+        }
+    }, [skills, loading]);
 
     return (
         <div className="cv-analysis-container">
@@ -99,6 +144,12 @@ const CVAnalysis = ({ useLightModel }) => {
                 <button onClick={handleAnalyze} disabled={loading || !file || !jobDescription} className="analyze-btn">
                     {loading ? '분석 중...' : '이력서 분석'}
                 </button>
+
+                {showJobButton && (
+                    <button onClick={handleFindJobs} className="find-jobs-btn">
+                        🔍 이력서 기반 채용공고 찾기
+                    </button>
+                )}
             </div>
 
             <div className="result-section">

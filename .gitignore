@@ -29,6 +29,7 @@ verification_result.txt
 # Environment variables
 .env
 .env.local
+!.env.example
 
 # Node modules (frontend)
 frontend/*/node_modules/

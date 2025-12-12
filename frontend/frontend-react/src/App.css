@@ -625,7 +625,7 @@ input:checked+.slider:before {
   display: flex;
   align-items: center;
   justify-content: center;
-  height: 100%;
+  flex: 1;
   color: var(--text-secondary);
   font-size: 40px;
   font-weight: 500;
