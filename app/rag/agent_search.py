@@ -1,5 +1,5 @@
 from tavily import TavilyClient
-from ..ollama_client import generate_from_ollama
+from ..ollama_client import generate_from_ollama, MODEL_STANDARD
 from .agent_thinking import generate_thoughts
 from .config import TAVILY_API_KEY
 import time
@@ -37,12 +37,29 @@ def clean_url(url: str) -> str:
         print(f"ERROR cleaning URL {url}: {e}")
         return ""
 
-def run_search_agent(query: str, history: str = "", use_thinking_model: bool = False):
+def _search_metadata(results=None, thoughts: str = "", error: str = "") -> dict:
+    return {"results": results or [], "thoughts": thoughts, "error": error}
+
+
+def run_search_agent(
+    query: str,
+    history: str = "",
+    use_thinking_model: bool = False,
+    model_name: str = MODEL_STANDARD,
+):
     """
     Performs a web search using Tavily and synthesizes an answer using the LLM.
     Optionally uses the thinking model to reason about the search results.
     """
     print(f" [Search Agent] Triggered for: {query}")
+
+    if not TAVILY_API_KEY:
+        error = "TAVILY_API_KEY is not configured. Copy .env.example to .env and set TAVILY_API_KEY before using web search."
+
+        def missing_key_stream():
+            yield f"\n[Search Error] {error}\n"
+
+        return missing_key_stream(), _search_metadata(error=error)
     
     # 1. Search
     results = []
@@ -71,14 +88,16 @@ def run_search_agent(query: str, history: str = "", use_thinking_model: bool = F
                 print(f"WARNING: Skipped suspicious URL: {raw_url}")
             
     except Exception as e:
+        error = str(e)
+
         def error_stream():
-            yield f"\n[Search Error] {e}\n"
-        return error_stream(), []
+            yield f"\n[Search Error] {error}\n"
+        return error_stream(), _search_metadata(error=error)
 
     if not results:
         def empty_stream():
             yield "No search results found to answer your question.\n"
-        return empty_stream(), []
+        return empty_stream(), _search_metadata()
 
     # 2. Format context
     context_str = ""
@@ -121,7 +140,7 @@ def run_search_agent(query: str, history: str = "", use_thinking_model: bool = F
     def stream():
         yield f"🌐 Searching the Web...\n\n"
         # Delegate to Ollama for synthesis
-        for chunk in generate_from_ollama(prompt):
+        for chunk in generate_from_ollama(prompt, model_name=model_name):
             yield chunk
         
         # Always append source URLs at the end to ensure they're visible
@@ -134,4 +153,4 @@ def run_search_agent(query: str, history: str = "", use_thinking_model: bool = F
                 yield f"\n{i}. [{title}]({url})"
 
     # Return thoughts as well so the caller can use/display them
-    return stream(), {"results": results, "thoughts": thoughts}
+    return stream(), _search_metadata(results, thoughts)

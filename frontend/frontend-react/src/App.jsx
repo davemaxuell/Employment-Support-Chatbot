@@ -1,10 +1,9 @@
 import React, { useState, useRef, useEffect } from "react";
 import ReactMarkdown from "react-markdown";
 import CVAnalysis from "./components/CVAnalysis";
+import { apiUrl } from "./api";
 
 import "./App.css";
-
-const API_URL = "http://127.0.0.1:8000/chat"; // FastAPI endpoint
 
 function App() {
   const [messages, setMessages] = useState([]);
@@ -28,7 +27,7 @@ function App() {
   // Listen for job search results from CV Analysis button
   useEffect(() => {
     const handleJobResults = (event) => {
-      const { message, jobCount } = event.detail;
+      const { message } = event.detail;
       setMessages(prev => [...prev, {
         role: 'assistant',
         content: message
@@ -59,11 +58,8 @@ function App() {
       textareaRef.current.style.height = "auto";
     }
 
-    // History to send to backend: all previous turns + this user message
-    const historyPayload = [
-      ...messages,                 // previous chat turns
-      { role: "user", content: trimmed },  // current user turn
-    ];
+    // History to send to backend: previous turns only. The current turn is sent as message.
+    const historyPayload = messages;
 
     // Add user message + empty assistant message locally for UI
     const newMessages = [
@@ -75,7 +71,7 @@ function App() {
     setMessages(newMessages);
 
     try {
-      const res = await fetch(API_URL, {
+      const res = await fetch(apiUrl("/chat"), {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -235,12 +231,20 @@ function App() {
                         <div className="message-line">
                           <ReactMarkdown
                             components={{
-                              a: ({ node, ...props }) => (
-                                <a {...props} target="_blank" rel="noopener noreferrer" style={{ color: '#007bff', textDecoration: 'underline' }} />
-                              ),
-                              strong: ({ node, ...props }) => (
-                                <strong {...props} style={{ fontWeight: 'bold' }} />
-                              )
+                              a: (props) => {
+                                const { node, ...linkProps } = props;
+                                void node;
+                                return (
+                                  <a {...linkProps} target="_blank" rel="noopener noreferrer" style={{ color: '#007bff', textDecoration: 'underline' }} />
+                                );
+                              },
+                              strong: (props) => {
+                                const { node, ...strongProps } = props;
+                                void node;
+                                return (
+                                  <strong {...strongProps} style={{ fontWeight: 'bold' }} />
+                                );
+                              }
                             }}
                           >
                             {m.content}

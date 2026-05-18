@@ -4,8 +4,10 @@ requests
 python-dotenv
 pydantic
 streamlit
-pinecone-client
+pinecone
 sentence-transformers
 ddgs
 tavily-python
 docling
+python-multipart
+pypdf

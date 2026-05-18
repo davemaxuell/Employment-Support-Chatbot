@@ -1,16 +1,29 @@
 from typing import List, Dict
-from pinecone import Pinecone, ServerlessSpec
-import os
+from functools import lru_cache
+from pinecone import Pinecone
 
 from .config import PINECONE_API_KEY, PINECONE_INDEX_NAME, TOP_K
 from .embedder import embed_query
 
-pc = Pinecone(api_key=PINECONE_API_KEY)
-print(f"🔗 DEBUG: Connecting to Pinecone index: {PINECONE_INDEX_NAME}")
-index = pc.Index(name=PINECONE_INDEX_NAME)
+
+def _require_pinecone_api_key():
+    if not PINECONE_API_KEY:
+        raise RuntimeError(
+            "PINECONE_API_KEY is not configured. Copy .env.example to .env "
+            "and set PINECONE_API_KEY before using RAG/job search."
+        )
+
+
+@lru_cache(maxsize=1)
+def get_pinecone_index():
+    _require_pinecone_api_key()
+    print(f"DEBUG: Connecting to Pinecone index: {PINECONE_INDEX_NAME}")
+    pc = Pinecone(api_key=PINECONE_API_KEY)
+    return pc.Index(name=PINECONE_INDEX_NAME)
 
 
 def retrieve_chunks(query: str, top_k: int = TOP_K) -> List[Dict]:
+    index = get_pinecone_index()
     q_vec = embed_query(query)
 
     res = index.query(

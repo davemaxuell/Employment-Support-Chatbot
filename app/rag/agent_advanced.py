@@ -30,22 +30,32 @@ def run_advanced_rag(query: str, history="", use_thinking_model=False, use_light
     chunks = []
     search_results = []
     search_thoughts = ""
+    notices = []
 
     # Step 2: Execute RAG if needed
     if plan["routing"]["use_rag"]:
         t0 = time.time()
         rag_query = plan["rag"].get("retrieval_query", query)
-        # Retrieve 10 results for better job posting coverage
-        chunks = retrieve_chunks(rag_query, top_k=10)
-        print(f"DEBUG: [Timing] Retrieval took {time.time() - t0:.2f}s")
-        
-        # Check confidence threshold - if RAG results are low quality, trigger search
-        from .config import RAG_CONFIDENCE_THRESHOLD
-        if chunks:
-            best_score = chunks[0].get("score", 0.0)
-            print(f"DEBUG: [Confidence Check] Best RAG score: {best_score:.3f} (threshold: {RAG_CONFIDENCE_THRESHOLD})")
-            if best_score < RAG_CONFIDENCE_THRESHOLD and not plan["routing"]["use_search"]:
-                print(f"DEBUG: [Auto-Fallback] RAG confidence too low ({best_score:.3f} < {RAG_CONFIDENCE_THRESHOLD}), triggering search agent...")
+        try:
+            # Retrieve 10 results for better job posting coverage
+            chunks = retrieve_chunks(rag_query, top_k=10)
+            print(f"DEBUG: [Timing] Retrieval took {time.time() - t0:.2f}s")
+
+            # Check confidence threshold - if RAG results are low quality, trigger search
+            from .config import RAG_CONFIDENCE_THRESHOLD
+            if chunks:
+                best_score = chunks[0].get("score", 0.0)
+                print(f"DEBUG: [Confidence Check] Best RAG score: {best_score:.3f} (threshold: {RAG_CONFIDENCE_THRESHOLD})")
+                if best_score < RAG_CONFIDENCE_THRESHOLD and not plan["routing"]["use_search"]:
+                    print(f"DEBUG: [Auto-Fallback] RAG confidence too low ({best_score:.3f} < {RAG_CONFIDENCE_THRESHOLD}), triggering search agent...")
+                    plan["routing"]["use_search"] = True
+                    plan["web_search"]["search_query"] = query
+        except RuntimeError as e:
+            notice = str(e)
+            print(f"WARNING: RAG retrieval skipped: {notice}")
+            notices.append(f"RAG retrieval could not run: {notice}")
+            chunks = []
+            if not plan["routing"]["use_search"]:
                 plan["routing"]["use_search"] = True
                 plan["web_search"]["search_query"] = query
 
@@ -54,20 +64,16 @@ def run_advanced_rag(query: str, history="", use_thinking_model=False, use_light
         t0 = time.time()
         search_query = plan["web_search"].get("search_query", query)
         print(f"DEBUG: [Search] Triggering Search Agent for: {search_query}")
-        # We need run_search_agent to return data, not just stream
-        # We'll use the existing function but we might need to adjust how we consume it
-        # For now, let's assume we can get the data. 
-        # Actually, run_search_agent returns (stream, metadata). Metadata has "results".
-        # Search agent uses its own logic, maybe we should pass model there too?
-        # For now, let's keep search agent simple or update it if needed. 
-        # It uses generate_from_ollama internally. Let's update it later if needed.
-        # But wait, run_search_agent signature doesn't accept model_name yet.
-        # Let's assume search agent uses standard or we update it. 
-        # Given the plan, we didn't explicitly say we'd update search agent model, but we should for consistency.
-        # However, let's stick to the plan for now and update search agent if we have time.
-        _, search_data = run_search_agent(search_query, history, use_thinking_model)
+        _, search_data = run_search_agent(
+            search_query,
+            history,
+            use_thinking_model,
+            model_name=selected_model,
+        )
         search_results = search_data.get("results", [])
         search_thoughts = search_data.get("thoughts", "")
+        if search_data.get("error"):
+            notices.append(f"Web search could not run: {search_data['error']}")
         print(f"DEBUG: [Timing] Search took {time.time() - t0:.2f}s")
 
     # If neither, fallback to RAG (or just chat)
@@ -91,13 +97,14 @@ def run_advanced_rag(query: str, history="", use_thinking_model=False, use_light
     print(f"DEBUG: [Timing] Rerank took {time.time() - t0:.2f}s")
 
     # Step 3.5: Thinking Model (Optional)
-    thoughts = ""
+    thoughts = search_thoughts
     if use_thinking_model:
         print("DEBUG: [Thinking] Generating thoughts...")
         t0 = time.time()
         # Prepare context text for thinking model
         context_text = "\n\n".join([c["content"] for c in chunks])
-        thoughts = generate_thoughts(query, context_text, history)
+        advanced_thoughts = generate_thoughts(query, context_text, history)
+        thoughts = f"{search_thoughts}\n\n{advanced_thoughts}".strip()
         print(f"DEBUG: [Timing] Thinking took {time.time() - t0:.2f}s")
 
     # Step 4: Synthesis (internal CoT)
@@ -137,4 +144,4 @@ def run_advanced_rag(query: str, history="", use_thinking_model=False, use_light
     print(f"DEBUG: [Timing] Total setup took {time.time() - start_total:.2f}s (starting stream)")
     draft_stream = generate_from_ollama_stream(rag_prompt, model_name=selected_model)
 
-    return draft_stream, {"source": "rag", "data": chunks, "thoughts": thoughts, "plan": plan, "job_links": job_links}
+    return draft_stream, {"source": "rag", "data": chunks, "thoughts": thoughts, "plan": plan, "job_links": job_links, "notices": notices}

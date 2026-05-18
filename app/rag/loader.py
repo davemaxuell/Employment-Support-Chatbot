@@ -1,7 +1,7 @@
 import json
 import os
 from typing import List, Dict
-from .pinecone_retriever import index
+from .pinecone_retriever import get_pinecone_index
 from .embedder import embed_texts
 
 def load_chunks_from_json(file_path: str) -> List[Dict]:
@@ -14,6 +14,7 @@ def ingest_data(file_path: str):
         print("No chunks found.")
         return
 
+    index = get_pinecone_index()
     print(f"Loaded {len(chunks)} chunks. Generating embeddings...")
     
     texts = [c["content"] for c in chunks]

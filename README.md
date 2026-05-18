@@ -35,7 +35,7 @@ An AI-powered employment support system that helps job seekers with CV analysis,
 | **Embeddings** | `intfloat/multilingual-e5-large` |
 | **Vector DB** | Pinecone |
 | **PDF Parsing** | Docling |
-| **Web Search** | DuckDuckGo, Tavily |
+| **Web Search** | Tavily |
 
 ## 📋 Prerequisites
 
@@ -78,12 +78,20 @@ PINECONE_API_KEY=your_pinecone_api_key
 TAVILY_API_KEY=your_tavily_api_key
 ```
 
+Optional backend settings:
+```env
+CORS_ORIGINS=http://localhost:5173,http://127.0.0.1:5173
+MAX_CV_UPLOAD_MB=10
+```
+
 ### 4. Set up frontend
 ```bash
 cd frontend/frontend-react
 npm install
 cd ../..
 ```
+
+The frontend uses `/api` by default. During local development, Vite proxies `/api` to `http://127.0.0.1:8000`. For a deployed API, copy `frontend/frontend-react/.env.example` to `frontend/frontend-react/.env` and set `VITE_API_BASE_URL`.
 
 ### 5. Run the application
 ```bash

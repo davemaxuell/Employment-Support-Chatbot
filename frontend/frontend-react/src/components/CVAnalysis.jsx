@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import ReactMarkdown from 'react-markdown';
+import { apiUrl } from '../api';
 
 const CVAnalysis = ({ useLightModel }) => {
     const [file, setFile] = useState(null);
@@ -23,15 +24,17 @@ const CVAnalysis = ({ useLightModel }) => {
         if (!file || !jobDescription) return;
 
         setLoading(true);
-        // Don't clear result here - only clear when new file is uploaded
+        setResult('');
+        setShowJobButton(false);
+        setExtractedSkills('');
 
         const formData = new FormData();
         formData.append('file', file);
         formData.append('job_description', jobDescription);
-        formData.append('model_name', useLightModel ? 'exaone3.5:2.4b' : 'exaone-deep:7.8b');
+        formData.append('model_name', useLightModel ? 'exaone3.5:2.4b' : 'exaone3.5:7.8b');
 
         try {
-            const response = await fetch('http://127.0.0.1:8000/analyze-cv', {
+            const response = await fetch(apiUrl('/analyze-cv'), {
                 method: 'POST',
                 body: formData,
             });
@@ -39,6 +42,10 @@ const CVAnalysis = ({ useLightModel }) => {
             if (!response.ok) {
                 const errorData = await response.json().catch(() => ({ detail: '분석 실패' }));
                 throw new Error(errorData.detail || '분석 실패');
+            }
+
+            if (!response.body) {
+                throw new Error('스트리밍 응답을 읽을 수 없습니다.');
             }
 
             const reader = response.body.getReader();
@@ -65,7 +72,7 @@ const CVAnalysis = ({ useLightModel }) => {
         formData.append('skills', extractedSkills);
 
         try {
-            const response = await fetch('http://127.0.0.1:8000/search-jobs-by-skills', {
+            const response = await fetch(apiUrl('/search-jobs-by-skills'), {
                 method: 'POST',
                 body: formData,
             });

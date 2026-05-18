@@ -4,7 +4,14 @@ import os
 # Add the parent directory to sys.path to import app modules
 sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from app.cv_agent import analyze_cv_vs_job
+from app.cv_agent import (
+    analyze_cv_summary,
+    analyze_cv_details,
+    calculate_job_fit,
+    expand_job_description,
+    validate_and_repair_format,
+)
+from app.ollama_client import MODEL_STANDARD
 
 def verify_output_format():
     print("Starting CV Analysis Verification...")
@@ -26,13 +33,26 @@ def verify_output_format():
     - AWS 클라우드 경험 우대
     """
     
-    print("Calling analyze_cv_vs_job...")
-    # Use a generator to collect the stream
-    stream = analyze_cv_vs_job(dummy_cv, dummy_job, model_name="exaone-deep:7.8b")
-    
-    full_response = ""
-    for chunk in stream:
-        full_response += chunk
+    print("Calling current CV analysis workflow...")
+    expanded_job = expand_job_description(dummy_job)
+    fit_score, cv_summary, jd_summary = calculate_job_fit(dummy_cv, expanded_job)
+
+    summary_xml = ""
+    for chunk in analyze_cv_summary(
+        dummy_cv,
+        expanded_job,
+        fit_score,
+        cv_summary,
+        jd_summary,
+        model_name=MODEL_STANDARD,
+    ):
+        summary_xml += chunk
+
+    details_output = ""
+    for chunk in analyze_cv_details(dummy_cv, expanded_job, summary_xml, model_name=MODEL_STANDARD):
+        details_output += chunk
+
+    full_response = summary_xml + "\n\n" + validate_and_repair_format(details_output)
         
     print("\n--- Full Response Received ---")
     print(full_response)
@@ -48,6 +68,7 @@ def verify_output_format():
     print("------------------------\n")
     
     # Verification Checks on CLEANED response
+    all_passed = True
     checks = {
         "Starts with <summary>": cleaned_response.startswith("<summary>"),
         "Has <fit> tag": "<fit>" in cleaned_response,

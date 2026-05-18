@@ -1,5 +1,3 @@
-import os
-from docling.document_converter import DocumentConverter
 from .ollama_client import generate_from_ollama_stream, generate_from_ollama_sync, MODEL_STANDARD, MODEL_LIGHT, MODEL_DEEP
 
 def parse_pdf_with_docling(file_path: str) -> str:
@@ -8,6 +6,8 @@ def parse_pdf_with_docling(file_path: str) -> str:
     """
     try:
         print(f"DEBUG: Parsing PDF {file_path} with docling...")
+        from docling.document_converter import DocumentConverter
+
         converter = DocumentConverter()
         result = converter.convert(file_path)
         markdown = result.document.export_to_markdown()
@@ -21,7 +21,7 @@ def parse_pdf_with_docling(file_path: str) -> str:
             reader = PdfReader(file_path)
             text = ""
             for page in reader.pages:
-                text += page.extract_text() + "\n"
+                text += (page.extract_text() or "") + "\n"
             print("Fallback parsing with pypdf successful.")
             return text
         except Exception as fallback_e:

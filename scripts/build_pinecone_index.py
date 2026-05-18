@@ -1,6 +1,12 @@
 from pinecone import Pinecone, ServerlessSpec
 from app.rag.config import PINECONE_API_KEY, PINECONE_INDEX_NAME, EMBEDDING_DIM
 
+if not PINECONE_API_KEY:
+    raise RuntimeError(
+        "PINECONE_API_KEY is not configured. Copy .env.example to .env "
+        "and set PINECONE_API_KEY before creating the Pinecone index."
+    )
+
 pc = Pinecone(api_key=PINECONE_API_KEY)
 dim = EMBEDDING_DIM
 

@@ -2,15 +2,18 @@ from fastapi import APIRouter
 from fastapi.responses import StreamingResponse
 
 from .schemas import ChatRequest, Message
-from .ollama_client import generate_from_ollama, MODEL_STANDARD
+from .ollama_client import MODEL_STANDARD, MODEL_LIGHT, MODEL_DEEP
 from .rag.agent_advanced import run_advanced_rag
 from .cv_agent import parse_pdf_with_docling, analyze_cv_summary, analyze_cv_details, expand_job_description, calculate_job_fit, validate_and_repair_format
 from fastapi import UploadFile, File, Form, HTTPException
-import shutil
 import os
 import tempfile
 
 router = APIRouter()
+
+ALLOWED_CV_MODELS = {MODEL_STANDARD, MODEL_LIGHT, MODEL_DEEP}
+MAX_CV_UPLOAD_MB = int(os.getenv("MAX_CV_UPLOAD_MB", "10"))
+MAX_CV_UPLOAD_BYTES = MAX_CV_UPLOAD_MB * 1024 * 1024
 
 
 def format_history_for_llm(history: list[Message]) -> str:
@@ -35,6 +38,10 @@ async def chat_endpoint(request: ChatRequest):
                 use_thinking_model=request.use_thinking_model,
                 use_light_model=request.use_light_model
             )
+
+            notices = context.get("notices", [])
+            for notice in notices:
+                yield f"> 참고: {notice}\n\n"
 
             # Extract job links if available
             job_links = context.get("job_links", [])
@@ -96,10 +103,46 @@ async def analyze_cv(
     job_description: str = Form(...),
     model_name: str = Form(MODEL_STANDARD)
 ):
+    if model_name not in ALLOWED_CV_MODELS:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Unsupported model_name. Allowed models: {', '.join(sorted(ALLOWED_CV_MODELS))}",
+        )
+
+    job_description = job_description.strip()
+    if not job_description:
+        raise HTTPException(status_code=400, detail="job_description is required.")
+
+    filename = file.filename or ""
+    if not filename.lower().endswith(".pdf"):
+        raise HTTPException(status_code=400, detail="Only PDF files are supported.")
+
+    if file.content_type and file.content_type not in {"application/pdf", "application/octet-stream"}:
+        raise HTTPException(status_code=400, detail="Uploaded file must be a PDF.")
+
     # Save uploaded file to temp
-    with tempfile.NamedTemporaryFile(delete=False, suffix=".pdf") as tmp:
-        shutil.copyfileobj(file.file, tmp)
-        tmp_path = tmp.name
+    tmp_path = ""
+    total_bytes = 0
+    try:
+        with tempfile.NamedTemporaryFile(delete=False, suffix=".pdf") as tmp:
+            tmp_path = tmp.name
+            while chunk := await file.read(1024 * 1024):
+                total_bytes += len(chunk)
+                if total_bytes > MAX_CV_UPLOAD_BYTES:
+                    raise HTTPException(
+                        status_code=413,
+                        detail=f"PDF is too large. Maximum size is {MAX_CV_UPLOAD_MB} MB.",
+                    )
+                tmp.write(chunk)
+    except HTTPException:
+        if tmp_path and os.path.exists(tmp_path):
+            os.remove(tmp_path)
+        raise
+
+    if total_bytes == 0:
+        if os.path.exists(tmp_path):
+            os.remove(tmp_path)
+        raise HTTPException(status_code=400, detail="Uploaded file is empty.")
 
     try:
         # Parse PDF
@@ -112,7 +155,7 @@ async def analyze_cv(
         print(f"CV Text extracted ({len(cv_text)} chars). Starting analysis with model {model_name}...")
         
         # Generator to stream both phases
-        async def workflow_stream():
+        def workflow_stream():
             # Step 0: Expand JD and Calculate Fit
             print("DEBUG: Step 0 - Expanding JD and Calculating Fit...")
             expanded_jd = expand_job_description(job_description)
@@ -150,12 +193,14 @@ async def analyze_cv(
             workflow_stream(),
             media_type="text/plain"
         )
+    except HTTPException:
+        raise
     except Exception as e:
         print(f"Error in analyze_cv: {e}")
         raise HTTPException(status_code=500, detail=str(e))
     finally:
         # Cleanup
-        if os.path.exists(tmp_path):
+        if tmp_path and os.path.exists(tmp_path):
             os.remove(tmp_path)
 
 @router.post("/search-jobs-by-skills")
@@ -168,7 +213,10 @@ async def search_jobs_by_skills(skills: str = Form(...)):
     from .rag.job_link_extractor import extract_job_links, format_job_links_markdown
     
     # Retrieve job postings matching skills
-    chunks = retrieve_chunks(skills, top_k=10)
+    try:
+        chunks = retrieve_chunks(skills, top_k=10)
+    except RuntimeError as e:
+        raise HTTPException(status_code=503, detail=str(e)) from e
     job_links = extract_job_links(chunks)
     
     # Format response
